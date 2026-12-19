@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pixel Jury</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f5fb;color:#26224a;font:17px/1.5 system-ui;margin:0}main{max-width:1010px;margin:auto;padding:24px}header,nav,section{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}header{font-size:30px;font-weight:900;letter-spacing:-1px;margin-bottom:24px}button,select{color:inherit;padding:9px 14px;background:#fff;border:2px solid #cfcee6;border-radius:9px;font:600 16px system-ui;cursor:pointer}button:hover,button:focus-visible{outline:3px solid #ff853f}button:active{transform:translateY(2px)}article{display:grid;grid-template-columns:2fr 3fr;gap:32px;background:white;border-radius:24px;padding:28px;margin-top:20px}#grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;touch-action:none;margin:16px 0}#grid button{aspect-ratio:1;padding:0;border:0;background:#e8e9f3}#grid button[aria-pressed=true],#teach{background:#3631c0;color:white}h1{font-size:clamp(40px,6vw,72px);line-height:1;margin:8px 0;color:#3631c0}#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}svg{display:block;width:100%;margin:10px 0}input{width:100%;accent-color:#3631c0}small{font-size:15px;color:#575173}details{margin:18px 0}summary{cursor:pointer;font-weight:700}p{margin:12px 0}output{font-weight:800}#msg{padding:10px;background:#fff0dc;border-radius:10px}#status{font-weight:600}nav{justify-content:flex-start}section{margin:10px 0}@media(max-width:730px){main{padding:12px}article{grid-template-columns:1fr;padding:16px;gap:12px}#grid{max-width:250px;margin:10px auto}button{font-size:14px;padding:8px}#cards{gap:8px}}
+</style>
+<main><header>Pixel Jury<button id="reset">Restore lesson</button></header>
+<nav id="examples"></nav>
+<article><div><section><b>Draw on the grid</b><button id="clear">Clear</button></section><div id="grid"></div>
+<label>Max difference · <output id="limit"></output> pixels<input type="range" min="0" max="30" value="4" id="gate"></label></div>
+<div><small>Prediction from three neighbours</small><h1 id="label" aria-live="polite"></h1><p id="msg"></p><div id="cards"></div>
+<section><select aria-label="Correct label" id="category"><option>Plus</option><option>Cross</option><option>Box</option></select><button id="teach">Teach this example</button><button id="undo">Undo</button></section><small id="status" aria-live="polite"></small></div></article>
+<details open><summary>Can a unanimous jury be wrong?</summary><p>Try Unknown. All three neighbours can agree even when none looks close. Raise the limit to see what the classifier would guess. Each difference is one square that changes colour. A label needs two votes, and its closest supporting example must pass the limit. Equal distances keep insertion order.</p><p>Switch to Strict gate, select Plus and teach the drawing. Notice how the nearest distance falls to zero. Undo to compare. A repeated training example is not a fresh test. The nine starting images are handmade variations, not a representative dataset. Edits stay in this tab.</p></details></main>
+<script src="model.js"></script><script>
+const E=k=>document.getElementById(k)
+let bank=data.slice(),x,paint
+function render(message=''){
+ let limit=+E('gate').value
+ E('limit').value=limit
+ let {label,near}=vote(x,bank,limit)
+ Array.from(E('grid').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(x.includes(i))))
+ E('label').textContent=label
+ E('msg').textContent=!x.length?'Draw a shape to begin.':label==='Unsure'?'No majority within the rule. Inspect the differences below.':near.filter(n=>n.label===label).length+' of 3 vote for '+label+'. Closest supporting distance: '+near.find(n=>n.label===label).d+'.'
+ E('cards').innerHTML=near.map(n=>'<div><b>'+n.label+'</b>'+grid(n.x,n.d<=limit?'#3631c0':'#9b6676')+'<small>'+n.d+' different</small></div>').join('')
+ E('status').textContent=bank.length+' examples. '+message;E('undo').disabled=bank.length===9;E('teach').disabled=!x.length
+}
+function preset(i){x=examples[i].x.slice();E('gate').value=examples[i].limit;render()}
+examples.forEach((s,i)=>{let b=document.createElement('button');b.textContent=s.title;b.onclick=()=>preset(i);E('examples').append(b)})
+function color(i,on){x=x.filter(j=>j!==i);if(on)x.push(i);render()}
+for(let i=0;i<49;i++){
+ let b=document.createElement('button');b.setAttribute('aria-label','Row '+(Math.floor(i/7)+1)+' column '+(i%7+1))
+ b.onpointerdown=e=>{paint=!x.includes(i);color(i,paint);if(b.hasPointerCapture(e.pointerId))b.releasePointerCapture(e.pointerId)}
+ b.onpointerenter=e=>{if(e.buttons&&paint!==null)color(i,paint)}
+ b.onclick=e=>{if(e.detail===0)color(i,!x.includes(i))}
+ E('grid').append(b)
+}
+window.onpointerup=window.onpointercancel=()=>paint=null
+E('gate').oninput=()=>render()
+E('clear').onclick=()=>{x=[];render()}
+E('teach').onclick=()=>{if(bank.some(n=>n.x.length===x.length&&x.every(i=>n.x.includes(i))))return render('Already in the training set.');bank.push({label:E('category').value,x:x.slice()});render('Example added.')}
+E('undo').onclick=()=>{if(bank.length>9)bank.pop();render()}
+E('reset').onclick=()=>{bank=data.slice();E('category').value='Plus';preset(0)}
+preset(0)
+</script></html>

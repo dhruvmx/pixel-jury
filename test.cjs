@@ -1,0 +1,6 @@
+const {data,vote,examples}=require('./model.js'),assert=require('node:assert/strict')
+for(let item of data)assert.equal(vote(item.x,data.filter(r=>r!==item),4).label,item.label)
+for(let i of examples)console.log(i.title,vote(i.x,data,i.limit).label)
+assert.equal(vote(examples[0].x,data,4).label,'Plus')
+assert.equal(vote(examples[2].x,data,4).label,'Unsure')
+console.log('Passed all nine leave-one-out checks')
